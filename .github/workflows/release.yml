@@ -1,0 +1,90 @@
+name: build-release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: kva-linux-x86_64
+          - os: windows-latest
+            artifact: kva-windows-x86_64.exe
+          - os: macos-latest
+            artifact: kva-macos-arm64
+          - os: macos-13
+            artifact: kva-macos-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install project + build deps
+        run: |
+          python -m pip install -U pip setuptools wheel
+          pip install -e ".[build]"
+
+      - name: Offline tests
+        run: python tests/test_offline.py
+
+      - name: Build executable
+        run: pyinstaller kva.spec --noconfirm
+
+      - name: Smoke test executable
+        shell: python
+        run: |
+          import os, pathlib, subprocess, sys
+          exe = pathlib.Path("dist") / ("kva.exe" if sys.platform == "win32" else "kva")
+          fakehome = str(pathlib.Path.cwd() / "ci_fakehome")
+          os.makedirs(fakehome, exist_ok=True)
+          env = dict(os.environ, HOME=fakehome, USERPROFILE=fakehome)
+          for args in (["--version"], ["self-test"]):
+              r = subprocess.run([str(exe), *args], capture_output=True, text=True,
+                                 timeout=600, env=env)
+              print("$", exe, *args, "->", r.returncode)
+              print(r.stdout[-600:])
+              if r.returncode != 0:
+                  print(r.stderr[-600:])
+                  sys.exit(1)
+          assert '"passed"' in r.stdout
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/kva${{ runner.os == 'Windows' && '.exe' || '' }}
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kva-*
+          path: artifacts
+
+      - name: Flatten into release assets
+        run: |
+          mkdir -p release
+          for d in artifacts/kva-*/; do
+            name="$(basename "$d")"
+            f="$(find "$d" -type f | head -1)"
+            cp "$f" "release/$name"
+            case "$name" in *.exe) ;; *) chmod +x "release/$name";; esac
+          done
+          ls -la release/
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true

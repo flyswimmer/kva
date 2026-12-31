@@ -44,7 +44,7 @@ def secret():
     path = Path(os.getenv("ARK_ENV_FILE", DEFAULT_ENV))
     if not path.is_file():
         raise ValueError("Set ARK_API_KEY or an authorized ARK_ENV_FILE")
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip().startswith("#"):
             header = re.match(r"^(#+)\s*(.*?)\s*$", line.strip())
             if len(header[1]) == 1:
@@ -128,10 +128,10 @@ class Client:
         attempt = self.root / (name + "_attempt_v1.json")
         receipt = self.root / (name + "_receipt_v1.json")
         if attempt.exists():
-            if json.loads(attempt.read_text())["sha256"] != digest(identity):
+            if json.loads(attempt.read_text(encoding="utf-8"))["sha256"] != digest(identity):
                 raise ValueError("ID already used with different input")
             if receipt.exists():
-                saved = json.loads(receipt.read_text())
+                saved = json.loads(receipt.read_text(encoding="utf-8"))
                 saved["reused_local_receipt"] = True
                 return saved
             raise RuntimeError("Previous outcome uncertain; reconcile before another submission")
@@ -317,13 +317,13 @@ def probe_media(path):
 
 
 def prepare(prompt_file, manifest_file):
-    text = Path(prompt_file).read_text()
+    text = Path(prompt_file).read_text(encoding="utf-8")
     if not text.strip() or len(text) > 32000:
         raise ValueError("Text must contain 1–32000 Unicode characters")
     attachments = []
     if manifest_file:
         path = Path(manifest_file).resolve()
-        manifest = json.loads(path.read_text())
+        manifest = json.loads(path.read_text(encoding="utf-8"))
         items = manifest.get("attachments") if isinstance(manifest, dict) else None
         if not isinstance(items, list):
             raise ValueError("Manifest needs an attachments list")
@@ -529,10 +529,11 @@ def self_test():
             pass
         env = root / "env"
         env.write_text("#火山引擎\n##方舟Ark\nAPIkey=cn_test\n##豆包语音\nAPIkey=wrong\n"
-                       "#BytePlus\n##ModelArk\nAPIkey=byteplus_wrong")
+                       "#BytePlus\n##ModelArk\nAPIkey=byteplus_wrong", encoding="utf-8")
         with patch.dict(os.environ, {"ARK_ENV_FILE": str(env), "ARK_API_KEY": ""}):
             assert secret() == "cn_test"
-        env.write_text("#火山引擎\n##豆包语音\nAPIkey=wrong\n#BytePlus\n##ModelArk\nAPIkey=wrong2")
+        env.write_text("#火山引擎\n##豆包语音\nAPIkey=wrong\n#BytePlus\n##ModelArk\nAPIkey=wrong2",
+                       encoding="utf-8")
         with patch.dict(os.environ, {"ARK_ENV_FILE": str(env), "ARK_API_KEY": ""}):
             try:
                 secret()
@@ -546,8 +547,9 @@ def self_test():
                 raise AssertionError("Loopback accepted")
             except ValueError:
                 pass
-        assert (client.root.stat().st_mode & 0o777) == 0o700
-        assert all((p.stat().st_mode & 0o777) == 0o600 for p in client.root.iterdir())
+        if os.name == "posix":  # chmod permission bits are Unix-only semantics
+            assert (client.root.stat().st_mode & 0o777) == 0o700
+            assert all((p.stat().st_mode & 0o777) == 0o600 for p in client.root.iterdir())
     return {"self_test": "passed", "network_called": False, "cloud_generation_called": False}
 
 

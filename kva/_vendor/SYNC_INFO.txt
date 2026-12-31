@@ -1,2 +1,2 @@
 source: /home/mlf/.claude/skills/knowledge-video-agent
-client_sha256_16: 9093aac4a6679efb
+client_sha256_16: 26fa05082c64996f

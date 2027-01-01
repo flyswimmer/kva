@@ -33,7 +33,8 @@ kva status                                     # 非交互查看进展
 | Linux x86_64 | `kva-linux-x86_64` | `chmod +x` 后移到 `/usr/local/bin/kva` |
 | Windows x86_64 | `kva-windows-x86_64.exe` | 重命名为 `kva.exe`，放入 PATH 目录 |
 | macOS Apple Silicon | `kva-macos-arm64` | `chmod +x`；首次运行前 `xattr -d com.apple.quarantine kva-macos-arm64` |
-| macOS Intel | `kva-macos-x86_64` | 同上 |
+
+> Intel Mac 无预构建二进制（GitHub 已退役 Intel macOS runner），用下方源码安装方式，任何架构均可。
 
 ### 方式二：源码 / pip 安装
 
@@ -54,7 +55,7 @@ pyinstaller kva.spec                   # 产物 dist/kva（Windows 为 dist\kva.
 ```
 
 推送 `vX.Y.Z` tag 到 GitHub 会自动触发 `.github/workflows/release.yml`：
-四目标（linux-x86_64 / windows-x86_64 / macos-arm64 / macos-x86_64）矩阵构建、
+三目标（linux-x86_64 / windows-x86_64 / macos-arm64）矩阵构建、
 二进制冒烟测试、附加到 Release。
 
 ## 交互

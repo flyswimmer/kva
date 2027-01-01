@@ -7,6 +7,9 @@ on:
 
 jobs:
   build:
+    # 24h queue death on macos-13: GitHub has retired the Intel macOS runner
+    # pool, so x86_64 macOS builds from source (pip install) instead.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -17,8 +20,6 @@ jobs:
             artifact: kva-windows-x86_64.exe
           - os: macos-latest
             artifact: kva-macos-arm64
-          - os: macos-13
-            artifact: kva-macos-x86_64
     runs-on: ${{ matrix.os }}
     env:
       PYTHONUTF8: 1
